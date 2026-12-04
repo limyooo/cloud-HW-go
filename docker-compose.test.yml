@@ -1,0 +1,41 @@
+# The application stack plus a test container. Exits when the tests finish;
+# the exit code is the tests' exit code. Run with ./run-tests.sh.
+x-aws-env: &aws-env
+  AWS_ENDPOINT_URL: http://localstack:4566
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  TABLE_NAME: items
+  BUCKET_NAME: items-bucket
+
+services:
+  localstack:
+    image: ${LOCALSTACK_IMAGE:-localstack/localstack:latest}
+    environment:
+      SERVICES: dynamodb,s3
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment: *aws-env
+    depends_on:
+      - localstack # the API itself retries until LocalStack is ready
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:8080/health" ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 60s
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    environment:
+      <<: *aws-env
+      API_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy

@@ -1,20 +1,10 @@
 #!/usr/bin/env bash
-# Builds the API image and runs it until stopped (Ctrl+C or `docker stop go-rest-api`).
+# Starts LocalStack + the API (docker-compose.yml) and keeps them running
+# until you press Ctrl+C. Then the containers are stopped and removed.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-IMAGE="go-rest-api:latest"
-PORT="${PORT:-8080}"
+trap 'echo; echo "Stopping the stack..."; docker compose down' EXIT
 
-docker build -f Dockerfile.api -t "$IMAGE" .
-
-# Attach a TTY only when run from an interactive terminal, so Ctrl+C works locally
-# and the script still runs in non-interactive environments.
-TTY_FLAGS=""
-if [ -t 0 ] && [ -t 1 ]; then
-  TTY_FLAGS="-it"
-fi
-
-echo "Starting API on http://localhost:${PORT}  (press Ctrl+C to stop)"
-# shellcheck disable=SC2086
-exec docker run --rm $TTY_FLAGS --name go-rest-api -p "${PORT}:8080" "$IMAGE"
+echo "Starting stack. API: http://localhost:${PORT:-8080}  (press Ctrl+C to stop)"
+docker compose up --build

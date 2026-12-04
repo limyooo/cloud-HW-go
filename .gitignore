@@ -1,4 +1,3 @@
----- .gitignore ----
 # Binaries
 /go-devops-course
 *.exe
@@ -6,8 +5,9 @@
 !Dockerfile.test
 *.out
 coverage.*
----- .dockerignore ----
-.git
-.github
-*.md
-*.sh
+
+# Local secrets (never commit these)
+.env
+
+# macOS
+.DS_Store

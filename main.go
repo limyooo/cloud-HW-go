@@ -11,15 +11,40 @@ import (
 	"time"
 )
 
+func getenv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
 func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	port := getenv("PORT", "8080")
+
+	store, err := NewAWSStore(context.Background(), getenv("TABLE_NAME", "items"), getenv("BUCKET_NAME", "items-bucket"))
+	if err != nil {
+		log.Fatalf("AWS setup failed: %v", err)
+	}
+	// LocalStack may still be starting, so retry creating the table and bucket.
+	const attempts = 30
+	for i := 1; ; i++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		err := store.EnsureResources(ctx)
+		cancel()
+		if err == nil {
+			log.Println("DynamoDB table and S3 bucket are ready")
+			break
+		}
+		if i == attempts {
+			log.Fatalf("AWS resources not ready after %d attempts: %v", attempts, err)
+		}
+		log.Printf("waiting for AWS (attempt %d/%d): %v", i, attempts, err)
+		time.Sleep(2 * time.Second)
 	}
 
 	srv := &http.Server{
 		Addr:              ":" + port, // listen on all interfaces (required inside a container)
-		Handler:           NewServer(NewStore()),
+		Handler:           NewServer(store),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

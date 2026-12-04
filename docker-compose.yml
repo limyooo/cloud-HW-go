@@ -1,0 +1,28 @@
+# The application stack: LocalStack (mock AWS) + the API.
+# Runs until stopped: ./run-api.sh, then Ctrl+C.
+x-aws-env: &aws-env
+  AWS_ENDPOINT_URL: http://localstack:4566
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  TABLE_NAME: items
+  BUCKET_NAME: items-bucket
+
+services:
+  localstack:
+    image: ${LOCALSTACK_IMAGE:-localstack/localstack:latest}
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      SERVICES: dynamodb,s3
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "${PORT:-8080}:8080"
+    environment: *aws-env
+    depends_on:
+      - localstack # the API itself retries until LocalStack is ready

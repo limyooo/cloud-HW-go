@@ -1,7 +1,10 @@
-# Runs the full test suite and exits: 0 = all tests passed, non-zero = failure.
+# Runs the integration tests against the API and LocalStack, then exits:
+# 0 = all tests passed, non-zero = failure.
 FROM golang:1.27-alpine
 WORKDIR /src
 ENV CGO_ENABLED=0
-COPY go.mod ./
+COPY go.mod go.sum ./
+RUN go mod download
 COPY *.go ./
-CMD ["sh", "-c", "go vet ./... && go test -v -count=1 ./..."]
+RUN go vet ./...
+CMD ["go", "test", "-v", "-count=1", "./..."]
